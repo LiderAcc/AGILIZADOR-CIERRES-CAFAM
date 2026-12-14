@@ -502,11 +502,11 @@ document.getElementById('goBtn').onclick=async()=>{const res=document.getElement
    const p=r.payload||{};const vals=p.values||[];if(!vals.length)throw{code:'tool_error',message:'la hoja vino vacía'};R.pvals=vals;R.incRet=false;showPag();return}
   R.vals=await fetchMallaRange(R.from,R.to,res);R.incNo=false;showRes();
  }catch(e){res.innerHTML='<div class="err"></div>';res.firstChild.textContent=errMsg(e)}};
-/* ESTADO (columna T): solo se exportan los registros en OK, salvo que se pida incluir los demás */
+/* ESTADO (columna T): solo se exportan los registros en OK */
 const isOk=x=>String(x[19]||'').trim().toUpperCase()==='OK';
 function showRes(){const res=document.getElementById('res');const vals=R.vals||[];
   const inR=vals.slice(1).map((x,i)=>x._row?x:Object.assign(x,{_row:i+3})).filter(x=>{const d=parseDay(x[0]);return d&&d>=R.from&&d<=R.to});
-  const noOk=inR.filter(x=>!isOk(x));const rows=R.incNo?inR:inR.filter(isOk);
+  const noOk=inR.filter(x=>!isOk(x));const rows=inR.filter(isOk);
   const g={fijo:[],colab:[],sin:[]};const byDay={};
   rows.forEach(x=>{g[grp(x[13])].push(x);const d=parseDay(x[0]);byDay[d]=(byDay[d]||0)+1});
   lastRes={rows,g,from:R.from,to:R.to,mode:R.mode};
@@ -519,8 +519,7 @@ function showRes(){const res=document.getElementById('res');const vals=R.vals||[
    const rn=rangeName(R.from,R.to);
    if(g.fijo.length)html+=mailPanel('Correo planta fija',['ale','gio'],'MALLA AZUL CAFAM PLANTA FIJA '+rn,bodyFor('la malla azul consolidada de planta fija '+rn.toLowerCase()));
    if(g.colab.length)html+=mailPanel('Correo colaborativo',['gio'],'MALLA AZUL CAFAM COLABORATIVO '+rn,bodyFor('la malla azul consolidada de colaborativo '+rn.toLowerCase()))}
-  if(noOk.length)html='<div class="warn"><b>'+noOk.length+' registro'+(noOk.length>1?'s':'')+' del rango no tiene'+(noOk.length>1?'n':'')+' "OK" en la columna ESTADO</b> '+(R.incNo?'y sí se están incluyendo.':'y por eso no se incluyen en el archivo.')+
-   '<label class="inc"><input type="checkbox" id="incNo"'+(R.incNo?' checked':'')+'> Incluirlos de todas formas</label>'+
+  if(noOk.length)html='<div class="warn"><b>'+noOk.length+' registro'+(noOk.length>1?'s':'')+' del rango no tiene'+(noOk.length>1?'n':'')+' "OK" en la columna ESTADO</b> y no se incluye'+(noOk.length>1?'n':'')+' en el archivo (solo se exporta lo que está en OK).'+
    '<details><summary>Ver cuáles son</summary><ul class="miss">'+noOk.map(x=>'<li>Fila '+x._row+' · '+esc(x[0])+' · '+esc(String(x[6]||'').trim())+' · '+esc(String(x[13]||'').trim()||'sin tipo')+' · coord. '+esc(String(x[1]||'').trim())+'</li>').join('')+'</ul></details></div>'+html;
   res.innerHTML=html}
 document.getElementById('res').addEventListener('change',e=>{if(e.target.id==='incNo'){R.incNo=e.target.checked;showRes()}});
