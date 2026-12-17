@@ -100,6 +100,7 @@ textarea{width:100%;min-height:60px;border:1px solid var(--line);border-radius:8
 .empty{padding:30px 0;color:var(--mut);text-align:center;border-top:2px solid var(--ink)}
 .cfg{background:var(--panel);border:1px solid var(--line);border-radius:10px;padding:14px;margin-bottom:18px;display:none}
 .cfg.open{display:block}
+.addf{display:grid;grid-template-columns:repeat(auto-fit,minmax(180px,1fr));gap:10px;margin-top:10px}.addf label{display:flex;flex-direction:column;gap:4px;font-size:14px}.addf input,.addf select{min-height:44px;border:1px solid #444;border-radius:8px;background:#1c1c1c;color:#fff;padding:6px 10px;font-size:16px}.addf .acts{display:flex;gap:8px;align-items:end}
 .cfg table{width:100%;border-collapse:collapse}.cfg td{padding:6px 4px;border-top:1px solid var(--line)}
 .cfg select{min-height:40px;border:1px solid var(--line);border-radius:6px;background:var(--bg);padding:4px 6px;font-size:16px}
 .note{font-size:13px;color:var(--mut);margin-top:8px}
@@ -230,6 +231,7 @@ textarea{width:100%;min-height:60px;border:1px solid var(--line);border-radius:8
     <button class="btn" data-f="late">Vencidas</button>
     <button class="btn" data-f="done">Realizadas</button>
     <button class="btn" id="cfgBtn">Fechas</button>
+    <button class="btn" id="addBtn">➕ Anexar tarea</button>
     <button class="btn exp" id="expBtn">📥 Exportar malla azul</button>
     <button class="btn exp" id="trfBtn">📥 Exportar transferencias</button>
     <div class="month">
@@ -237,6 +239,17 @@ textarea{width:100%;min-height:60px;border:1px solid var(--line);border-radius:8
       <strong id="mLabel"></strong>
       <button class="btn" id="next" aria-label="Mes siguiente">›</button>
     </div>
+  </div>
+  <div class="cfg" id="addP">
+    <strong>Anexar una tarea al checklist</strong>
+    <form class="addf" id="addF" autocomplete="off">
+      <label>Tipo de tarea<select id="addT"></select></label>
+      <label id="addNL" hidden>Nombre de la tarea<input id="addN" maxlength="80" placeholder="Ej: REUNIÓN DE CIERRE"></label>
+      <label>Fecha<input type="date" id="addD" required></label>
+      <label>Detalle (opcional)<input id="addX" maxlength="200" placeholder="Ej: semana del 14 al 20"></label>
+      <div class="acts"><button class="btn ok on" type="submit">Anexar</button></div>
+    </form>
+    <p class="note">Si eliges una tarea existente (por ejemplo MALLA AZUL SEMANAL), la tarea anexada trae el mismo paso a paso, correos y botón de exportar. Las tareas anexadas se pueden borrar desde "Ver detalles".</p>
   </div>
   <div class="cfg" id="cfg">
     <strong>Día de cada actividad</strong>
@@ -332,7 +345,7 @@ textarea{width:100%;min-height:60px;border:1px solid var(--line);border-radius:8
 {
 const CLONE=document.documentElement.cloneNode(true);CLONE.removeAttribute('data-theme');
 let S;try{S=JSON.parse(document.getElementById('st').textContent)}catch(e){S={marks:{},cfg:{}}}
-S.marks=S.marks||{};S.cfg=S.cfg||{};S.extra=S.extra||[];
+S.marks=S.marks||{};S.cfg=S.cfg||{};S.extra=S.extra||[];S.add=S.add||[];
 const DRIVE_ADIC='https://docs.google.com/spreadsheets/d/1N_G9njnFTpcRhTI24Q9adsx49nlYZoE10ekeIKbUS3k/edit?gid=411381978#gid=411381978';
 const DRIVE_TRF='https://docs.google.com/spreadsheets/d/1C-IvNwS7VFwnoit4rqknYDbRo_nSZf-E/edit?gid=23993420#gid=23993420';
 const DRIVE_TRF_SRC='https://docs.google.com/spreadsheets/d/1zoW1V8p1Qkj3ZVLvQmag4NW6R9CTXi9_FUPrDPPIM4I/edit?gid=40#gid=40';
@@ -363,15 +376,19 @@ function occ(y,m){const out=[];const last=new Date(y,m+1,0).getDate();
  for(const a of ACTS){if(a.kind==='m'){const d=Math.min(dayOf(a,y,m),last);out.push({a,orig:iso(new Date(y,m,d)),date:iso(habil(new Date(y,m,d)))})}
   else{const wd=dayOf(a);for(let d=1;d<=last;d++){const x=new Date(y,m,d);if(x.getDay()===wd)out.push({a,orig:iso(x),date:iso(habil(x))})}}}
  return out.sort((p,q)=>p.date.localeCompare(q.date))}
-const key=o=>o.a.id+'|'+o.orig;
+const key=o=>o.cid?'add|'+o.cid:o.a.id+'|'+o.orig;
+const ADD_ACT=x=>{const b=ACTS.find(a=>a.id===x.aid);return b?Object.assign({},b,{per:x.x||b.per}):{id:'add',name:x.n,kind:'x',per:x.x||'Tarea anexada',links:[],to:[],steps:[]}};
+function addOcc(y,m){const pre=y+'-'+pad(m+1);return S.add.filter(x=>x.d.startsWith(pre)).map(x=>({a:ADD_ACT(x),orig:x.d,date:x.d,cid:x.id}))}
 const mk=o=>S.marks[key(o)]||{};
 function eff(list){return list.map(o=>{const d=mk(o).d;return d?Object.assign({},o,{base:o.date,date:d}):o})}
-function monthList(y,m){const res=[];for(let k=-2;k<=2;k++){const d=new Date(y,m+k,1);res.push(...eff(occ(d.getFullYear(),d.getMonth())))}const pre=y+'-'+pad(m+1);return res.filter(o=>o.date.startsWith(pre)).sort((p,q)=>p.date.localeCompare(q.date))}
+/* Malla azul semanal del 21 dic 2026 solicitada: se anexa una sola vez si no aparece ese día */
+if(!S.seed21){if(!eff(occ(2026,11)).some(o=>o.a.id==='mas'&&o.date==='2026-12-21'))S.add.push({id:'mas20261221',aid:'mas',n:'',d:'2026-12-21',x:''});S.seed21=1;setTimeout(()=>save(),1500)}
+function monthList(y,m){const res=[];for(let k=-2;k<=2;k++){const d=new Date(y,m+k,1);res.push(...eff(occ(d.getFullYear(),d.getMonth()).concat(addOcc(d.getFullYear(),d.getMonth()))))}const pre=y+'-'+pad(m+1);return res.filter(o=>o.date.startsWith(pre)).sort((p,q)=>p.date.localeCompare(q.date))}
 let NOW=nowBog();const T=new Date(NOW.date+'T12:00');let vy=T.getFullYear(),vm=T.getMonth(),filter='todas',open=new Set(),openG=new Set();
 let ART=null,canWrite=true,timer=null;
 function save(){clearTimeout(timer);timer=setTimeout(async()=>{if(!ART||!canWrite)return;try{CLONE.querySelector('#st').textContent=JSON.stringify(S).replace(/</g,'\\u003c');await ART.publish('<!DOCTYPE html>\n'+CLONE.outerHTML)}catch(e){const c=String(e&&(e.code||e.message)||e);if(/not_granted|not_writer/.test(c)){canWrite=false;document.getElementById('ro').textContent='Solo lectura: tus marcas no se guardan.'}}},900)}
 function toast(t){const el=document.getElementById('toast');el.textContent=t;el.classList.add('show');setTimeout(()=>el.classList.remove('show'),1800)}
-function allNear(){const res=[];for(let k=-3;k<=2;k++){const d=new Date(T.getFullYear(),T.getMonth()+k,1);res.push(...eff(occ(d.getFullYear(),d.getMonth())))}return res}
+function allNear(){const res=[];for(let k=-3;k<=2;k++){const d=new Date(T.getFullYear(),T.getMonth()+k,1);res.push(...eff(occ(d.getFullYear(),d.getMonth()).concat(addOcc(d.getFullYear(),d.getMonth()))))}return res}
 function alerts(){const all=allNear();const pend=o=>mk(o).s!=='ok';
  const late=all.filter(o=>o.date>=INICIO&&o.date<NOW.date&&pend(o)),today=all.filter(o=>o.date===NOW.date&&pend(o)),tomd=new Date(NOW.date+'T12:00');tomd.setDate(tomd.getDate()+1);const tom=all.filter(o=>o.date===iso(tomd)&&pend(o));
  const set=(id,n,hot)=>{const e=document.getElementById(id);e.querySelector('b').textContent=n;e.classList.toggle('hot',hot&&n>0)};
@@ -401,14 +418,15 @@ function card(o){const k=key(o),m=mk(o),a=o.a,done=m.s==='ok',late=!done&&o.date
  const to=a.to.map(([l,ms])=>'<div><h4>'+esc(l)+'</h4><div class="mails">'+ms.map(x=>'<span class="mail">'+esc(M[x])+'</span>').join('')+'<button class="btn" data-copy="'+esc(ms.map(x=>M[x]).join(', '))+'">Copiar</button></div></div>').join('');
  const links=a.links.map(([l,u])=>'<a href="'+esc(u)+'" target="_blank" rel="noopener">'+esc(l)+' ↗</a>').join('');
  const stamp=m.at?'<div class="stamp">'+(done?'Realizada':'Marcada pendiente')+' el '+esc(new Date(m.at).toLocaleString('es-CO',{dateStyle:'medium',timeStyle:'short'}))+'</div>':'';
- const tags=(late?'<span class="tag">VENCIDA</span>':'')+(m.d?'<span class="tag">reprog.</span>':'')+(done&&m.at?'<span class="tag">'+esc(new Date(m.at).toLocaleString('es-CO',{day:'numeric',month:'numeric',hour:'numeric',minute:'2-digit'}))+'</span>':'');
+ const tags=(o.cid?'<span class="tag">anexada</span>':'')+(late?'<span class="tag">VENCIDA</span>':'')+(m.d?'<span class="tag">reprog.</span>':'')+(done&&m.at?'<span class="tag">'+esc(new Date(m.at).toLocaleString('es-CO',{day:'numeric',month:'numeric',hour:'numeric',minute:'2-digit'}))+'</span>':'');
  return '<article class="t'+(done?' done':'')+(late?' late':'')+'"><div class="th"><span class="tn">'+esc(a.name)+tags+'</span><div class="st"><button class="btn ok'+(done?' on':'')+'" data-s="ok" data-k="'+esc(k)+'" title="Realizado">✓ Hecho</button><button class="btn pe'+(m.s==='pe'?' on':'')+'" data-s="pe" data-k="'+esc(k)+'" title="Pendiente">Pend.</button>'+(done?'':'<button class="btn ic" data-open="'+esc(k)+'" title="Cambiar fecha" aria-label="Cambiar fecha">📅</button>')+'</div></div>'+
- '<details data-k="'+esc(k)+'"'+(open.has(k)?' open':'')+'><summary>Ver detalles</summary><div class="det"><p class="tp">'+esc(a.per)+esc(moved)+'</p><button class="btn gbtn'+(openG.has(k)?' on':'')+'" data-g="'+esc(k)+'" aria-expanded="'+openG.has(k)+'">📖 '+(openG.has(k)?'Ocultar':'Ver')+' paso a paso de '+esc(a.name)+'</button>'+(openG.has(k)?'<div class="gin" data-gid="'+GID[a.id]+'"></div>':'')+(a.id==='nov'?'<button class="btn exp" data-exp="novedades" data-base="'+esc(o.orig)+'">📥 Exportar novedades de este corte</button>':'')+(a.id==='pag1'||a.id==='pag16'?'<button class="btn exp" data-exp="pagos" data-base="'+esc(o.orig)+'">📥 Exportar pagos adicionales de este corte</button>':'')+(a.id==='trf1'||a.id==='trf16'?'<button class="btn exp" data-trf="'+esc(o.orig)+'">📥 Exportar transferencias de este corte</button>':'')+(a.id==='mac'||a.id==='mas'?'<button class="btn exp" data-exp="'+(a.id==='mac'?'consolidado':'semanal')+'" data-base="'+esc(o.orig)+'">📥 Exportar corte de esta tarea</button>':'')+stamp+resch+links+to+steps+'<div><h4>Observaciones</h4><textarea data-n="'+esc(k)+'" placeholder="Escribe una nota...">'+esc(m.n||'')+'</textarea></div></div></details></article>'}
+ '<details data-k="'+esc(k)+'"'+(open.has(k)?' open':'')+'><summary>Ver detalles</summary><div class="det"><p class="tp">'+esc(a.per)+esc(moved)+'</p>'+(o.cid?'<button class="btn" data-deladd="'+esc(o.cid)+'">🗑 Quitar tarea anexada</button>':'')+'<button class="btn gbtn'+(openG.has(k)?' on':'')+'" data-g="'+esc(k)+'" aria-expanded="'+openG.has(k)+'">📖 '+(openG.has(k)?'Ocultar':'Ver')+' paso a paso de '+esc(a.name)+'</button>'+(openG.has(k)&&GID[a.id]?'<div class="gin" data-gid="'+GID[a.id]+'"></div>':'')+(a.id==='nov'?'<button class="btn exp" data-exp="novedades" data-base="'+esc(o.orig)+'">📥 Exportar novedades de este corte</button>':'')+(a.id==='pag1'||a.id==='pag16'?'<button class="btn exp" data-exp="pagos" data-base="'+esc(o.orig)+'">📥 Exportar pagos adicionales de este corte</button>':'')+(a.id==='trf1'||a.id==='trf16'?'<button class="btn exp" data-trf="'+esc(o.orig)+'">📥 Exportar transferencias de este corte</button>':'')+(a.id==='mac'||a.id==='mas'?'<button class="btn exp" data-exp="'+(a.id==='mac'?'consolidado':'semanal')+'" data-base="'+esc(o.orig)+'">📥 Exportar corte de esta tarea</button>':'')+stamp+resch+links+to+steps+'<div><h4>Observaciones</h4><textarea data-n="'+esc(k)+'" placeholder="Escribe una nota...">'+esc(m.n||'')+'</textarea></div></div></details></article>'}
 function renderCfg(){const opts=(a)=>a.kind==='w'?WD.map((w,i)=>'<option value="'+i+'"'+(dayOf(a)===i?' selected':'')+'>'+w+'</option>').join(''):Array.from({length:28},(_,i)=>'<option value="'+(i+1)+'"'+(dayOf(a)===i+1?' selected':'')+'>Día '+(i+1)+'</option>').join('');
  document.getElementById('cfgBody').innerHTML=ACTS.map(a=>'<tr><td>'+esc(a.name)+'<br><span class="note">'+esc(a.per)+'</span></td><td><select data-cfg="'+a.id+'" aria-label="Día de '+esc(a.name)+'">'+opts(a)+'</select></td></tr>').join('')}
 const list=document.getElementById('list');
 list.addEventListener('click',async e=>{const gb=e.target.closest('[data-g]');if(gb){const k=gb.dataset.g;openG.has(k)?openG.delete(k):openG.add(k);render();return}
  const b=e.target.closest('[data-s]');if(b){const k=b.dataset.k,m=S.marks[k]||{};const s=b.dataset.s;m.s=m.s===s?undefined:s;m.at=m.s?new Date().toISOString():undefined;S.marks[k]=m;render();save();toast(m.s==='ok'?'Marcada como realizada':m.s==='pe'?'Marcada como pendiente':'Marca quitada');return}
+ const da=e.target.closest('[data-deladd]');if(da){if(!confirm('¿Quitar esta tarea anexada?'))return;const id=da.dataset.deladd;S.add=S.add.filter(x=>x.id!==id);delete S.marks['add|'+id];render();save();toast('Tarea anexada quitada');return}
  const r=e.target.closest('[data-reset]');if(r){const m=S.marks[r.dataset.reset]||{};delete m.d;S.marks[r.dataset.reset]=m;render();save();toast('Fecha original restaurada');return}
  const op=e.target.closest('[data-open]');if(op){open.add(op.dataset.open);render();const inp=[...document.querySelectorAll('input[data-d]')].find(x=>x.dataset.d===op.dataset.open);if(inp){inp.focus();try{inp.showPicker()}catch(_){}}return}
  const c=e.target.closest('[data-copy]');if(c){try{await navigator.clipboard.writeText(c.dataset.copy);toast('Correos copiados')}catch(_){toast('No se pudo copiar; mantén presionado el correo')}}});
@@ -420,6 +438,14 @@ document.querySelectorAll('[data-f]').forEach(b=>b.addEventListener('click',()=>
 document.getElementById('prev').onclick=()=>{vm--;if(vm<0){vm=11;vy--}render()};
 document.getElementById('next').onclick=()=>{vm++;if(vm>11){vm=0;vy++}render()};
 document.getElementById('cfgBtn').onclick=()=>{const c=document.getElementById('cfg');c.classList.toggle('open');document.getElementById('cfgBtn').classList.toggle('on',c.classList.contains('open'))};
+{const addT=document.getElementById('addT'),addNL=document.getElementById('addNL');const seen=new Set();
+ addT.innerHTML=ACTS.filter(a=>!seen.has(a.name)&&seen.add(a.name)).map(a=>'<option value="'+a.id+'">'+esc(a.name)+'</option>').join('')+'<option value="">OTRA (escribir el nombre)</option>';
+ addT.value='mas';addT.onchange=()=>{addNL.hidden=!!addT.value};
+ document.getElementById('addBtn').onclick=()=>{const c=document.getElementById('addP');c.classList.toggle('open');document.getElementById('addBtn').classList.toggle('on',c.classList.contains('open'));const di=document.getElementById('addD');if(!di.value)di.value=NOW.date};
+ document.getElementById('addF').onsubmit=e=>{e.preventDefault();const aid=addT.value,n=document.getElementById('addN').value.trim().toUpperCase(),d=document.getElementById('addD').value,x=document.getElementById('addX').value.trim();
+  if(!d){toast('Elige la fecha');return}if(!aid&&!n){toast('Escribe el nombre de la tarea');return}
+  S.add.push({id:Date.now().toString(36),aid,n:aid?'':n,d,x});const nd=new Date(d+'T12:00');vy=nd.getFullYear();vm=nd.getMonth();
+  document.getElementById('addN').value='';document.getElementById('addX').value='';render();save();toast('Tarea anexada el '+nd.toLocaleDateString('es-CO',{day:'numeric',month:'long'}))}}
 document.getElementById('cfgBody').addEventListener('change',e=>{const s=e.target.closest('[data-cfg]');if(!s)return;S.cfg[s.dataset.cfg]=+s.value;render();save();toast('Fecha actualizada')});
 function route(){const hs=location.hash.slice(1);const g=hs==='guia'||hs.startsWith('g-'),pv=hs==='pendientes';document.getElementById('vGuia').hidden=!g;document.getElementById('vPen').hidden=!pv;document.getElementById('vChk').hidden=g||pv;document.getElementById('tGuia').classList.toggle('on',g);document.getElementById('tPen').classList.toggle('on',pv);document.getElementById('tChk').classList.toggle('on',!g&&!pv);if(pv)renderPen();if(hs.startsWith('g-')){const el=document.getElementById(hs);if(el)el.scrollIntoView()}else window.scrollTo(0,0)}
 window.addEventListener('hashchange',route);
