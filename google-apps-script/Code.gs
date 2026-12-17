@@ -16,8 +16,23 @@ var NOMBRE_CARPETA = 'Agilizador Cierres Cafam - Exportes';
 var OFFSET = '-05:00'; // Hora de Colombia
 
 /* ---------- Página ---------- */
+/* El tablero se trae de GitHub: así Claude puede subir los cambios sin que pegues nada.
+   Si GitHub falla, se usa la copia de Index.html guardada aquí. */
+var URL_INDEX = 'https://raw.githubusercontent.com/LiderAcc/AGILIZADOR-CIERRES-CAFAM/main/google-apps-script/Index.html';
+
+function indexHtml_() {
+  try {
+    var r = UrlFetchApp.fetch(URL_INDEX + '?v=' + Date.now(), { muteHttpExceptions: true });
+    if (r.getResponseCode() === 200) {
+      var t = r.getContentText('UTF-8');
+      if (t.indexOf('id="st"') > -1 && t.indexOf('google.script.run') > -1) return t;
+    }
+  } catch (e) {}
+  return HtmlService.createHtmlOutputFromFile('Index').getContent();
+}
+
 function doGet() {
-  var html = HtmlService.createHtmlOutputFromFile('Index').getContent();
+  var html = indexHtml_();
   var estado = leerEstado_();
   if (estado) {
     var seguro = estado.replace(/</g, '\\u003c');
